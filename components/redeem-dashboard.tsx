@@ -1,0 +1,285 @@
+"use client";
+
+import { ChangeEvent, DragEvent, useMemo, useRef, useState } from "react";
+
+type SubmissionState = "idle" | "uploading" | "success" | "error";
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL?.trim() || "http://localhost:8080";
+
+export function RedeemDashboard() {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [giftCode, setGiftCode] = useState("");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [state, setState] = useState<SubmissionState>("idle");
+  const [responseMessage, setResponseMessage] = useState("");
+
+  const canSubmit = useMemo(
+    () => giftCode.trim().length > 0 && !!selectedFile && state !== "uploading",
+    [giftCode, selectedFile, state],
+  );
+
+  const updateFile = (file?: File | null) => {
+    if (!file) return;
+    setSelectedFile(file);
+    setResponseMessage("");
+    setState("idle");
+  };
+
+  const onFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    updateFile(event.target.files?.[0] ?? null);
+  };
+
+  const onDrop = (event: DragEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    setIsDragging(false);
+    updateFile(event.dataTransfer.files?.[0] ?? null);
+  };
+
+  const handleSubmit = async () => {
+    if (!selectedFile) {
+      setState("error");
+      setResponseMessage("Anh cần chọn file Excel trước nha.");
+      return;
+    }
+
+    if (!giftCode.trim()) {
+      setState("error");
+      setResponseMessage("Anh nhập gift code giúp em trước nhé.");
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("file", selectedFile);
+    formData.append("code", giftCode.trim());
+
+    setState("uploading");
+    setResponseMessage("");
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/giftcode/redeem`, {
+        method: "POST",
+        body: formData,
+      });
+
+      const text = await response.text();
+
+      if (!response.ok) {
+        throw new Error(text || "Request thất bại.");
+      }
+
+      setState("success");
+      setResponseMessage(text || "Redeem đã được khởi động thành công.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Không gọi được API backend.";
+      setState("error");
+      setResponseMessage(message);
+    }
+  };
+
+  return (
+    <main className="relative min-h-screen overflow-hidden bg-[radial-gradient(circle_at_top,_rgba(33,58,123,0.18),_transparent_30%),linear-gradient(180deg,_#09111f_0%,_#101c31_36%,_#172742_100%)] text-white">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(116,214,255,0.16),transparent_18%),radial-gradient(circle_at_80%_15%,rgba(255,207,112,0.18),transparent_16%),radial-gradient(circle_at_50%_100%,rgba(115,77,255,0.22),transparent_28%)]" />
+      <div className="pointer-events-none absolute inset-0 opacity-30 [background-image:linear-gradient(rgba(255,255,255,0.06)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.06)_1px,transparent_1px)] [background-size:44px_44px]" />
+
+      <div className="relative mx-auto flex min-h-screen w-full max-w-7xl items-center px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
+        <section className="grid w-full gap-6 lg:grid-cols-[1fr_0.92fr]">
+          <article className="relative overflow-hidden rounded-[32px] border border-sky-200/20 bg-white/10 p-6 shadow-[0_25px_80px_rgba(2,8,23,0.45)] backdrop-blur-xl sm:p-8">
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(103,232,249,0.14),transparent_26%),linear-gradient(180deg,rgba(255,255,255,0.14),rgba(255,255,255,0.06))]" />
+            <div className="absolute right-0 top-0 h-40 w-40 rounded-full bg-amber-300/20 blur-3xl" />
+            <div className="absolute bottom-0 left-0 h-48 w-48 rounded-full bg-sky-400/20 blur-3xl" />
+
+            <div className="relative">
+              <div className="mb-6 flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-sm font-black uppercase tracking-[0.3em] text-sky-100/75">Redeem form</p>
+                  <h1 className="mt-3 text-4xl font-black tracking-tight text-white sm:text-5xl">
+                    Nhập dữ liệu và bấm chạy
+                  </h1>
+                </div>
+                <div className="rounded-full border border-amber-300/30 bg-amber-300/15 px-4 py-2 text-xs font-black uppercase tracking-[0.24em] text-amber-100">
+                  Summoners War
+                </div>
+              </div>
+
+              <p className="max-w-2xl text-base leading-8 text-slate-200 sm:text-lg">
+                Giao diện được làm theo mood game fantasy battle: tông đêm xanh, ánh sáng ma pháp, thao tác gọn và tập trung đúng vào flow redeem code hàng loạt.
+              </p>
+
+              <div className="mt-8 grid gap-5">
+                <label className="block space-y-3">
+                  <span className="text-base font-bold text-sky-50">Gift code</span>
+                  <input
+                    value={giftCode}
+                    onChange={(event) => setGiftCode(event.target.value.toUpperCase())}
+                    placeholder="Ví dụ: SW2026HAPPY"
+                    className="w-full rounded-[24px] border border-white/15 bg-slate-950/35 px-5 py-4 text-lg font-semibold text-white outline-none transition placeholder:text-slate-400 focus:border-sky-300/70 focus:bg-slate-950/45 focus:ring-4 focus:ring-sky-300/15"
+                  />
+                </label>
+
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-base font-bold text-sky-50">File Excel tài khoản</span>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="text-sm font-black uppercase tracking-[0.12em] text-amber-200 transition hover:text-amber-100"
+                    >
+                      Chọn file thủ công
+                    </button>
+                  </div>
+
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".xlsx,.xls"
+                    className="hidden"
+                    onChange={onFileChange}
+                  />
+
+                  <button
+                    type="button"
+                    onDragOver={(event) => {
+                      event.preventDefault();
+                      setIsDragging(true);
+                    }}
+                    onDragLeave={() => setIsDragging(false)}
+                    onDrop={onDrop}
+                    onClick={() => fileInputRef.current?.click()}
+                    className={`group flex min-h-64 w-full flex-col items-center justify-center rounded-[30px] border-2 border-dashed px-6 py-8 text-center transition ${
+                      isDragging
+                        ? "border-amber-300/80 bg-amber-200/10"
+                        : "border-sky-100/20 bg-slate-950/20 hover:border-amber-200/60 hover:bg-slate-950/30"
+                    }`}
+                  >
+                    <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-amber-200/30 bg-amber-200/10 text-3xl">
+                      ✦
+                    </div>
+                    <span className="text-3xl font-black tracking-tight text-white sm:text-4xl">
+                      Kéo thả file Excel vào đây
+                    </span>
+                    <span className="mt-3 max-w-xl text-base leading-7 text-slate-300">
+                      Hỗ trợ file .xlsx / .xls. Backend đọc sheet đầu tiên và lấy Hive ID ở cột đầu tiên để redeem tự động.
+                    </span>
+                    <span className="mt-6 rounded-full border border-white/10 bg-white/90 px-5 py-3 text-base font-black text-slate-800 shadow-[0_10px_30px_rgba(255,255,255,0.08)]">
+                      {selectedFile ? `${selectedFile.name} • ${formatBytes(selectedFile.size)}` : "Chưa có file nào được chọn"}
+                    </span>
+                  </button>
+                </div>
+
+                <div className="flex flex-col gap-4 pt-2 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={handleSubmit}
+                    disabled={!canSubmit}
+                    className="inline-flex flex-1 items-center justify-center rounded-[24px] bg-[linear-gradient(135deg,#fbbf24_0%,#f59e0b_55%,#d97706_100%)] px-6 py-4 text-lg font-black text-slate-950 shadow-[0_18px_30px_rgba(245,158,11,0.28)] transition hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {state === "uploading" ? "Đang gửi request..." : "Redeem ngay"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGiftCode("");
+                      setSelectedFile(null);
+                      setState("idle");
+                      setResponseMessage("");
+                    }}
+                    className="inline-flex flex-1 items-center justify-center rounded-[24px] border border-white/15 bg-white/10 px-6 py-4 text-lg font-black text-white transition hover:bg-white/15"
+                  >
+                    Reset form
+                  </button>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article className="relative overflow-hidden rounded-[32px] border border-amber-200/20 bg-white/10 p-6 shadow-[0_25px_80px_rgba(2,8,23,0.45)] backdrop-blur-xl sm:p-8">
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(250,204,21,0.12),transparent_18%),radial-gradient(circle_at_bottom_right,rgba(56,189,248,0.16),transparent_26%),linear-gradient(180deg,rgba(255,255,255,0.14),rgba(255,255,255,0.06))]" />
+            <div className="absolute -right-8 top-10 h-40 w-40 rounded-full bg-sky-300/15 blur-3xl" />
+
+            <div className="relative">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-sm font-black uppercase tracking-[0.3em] text-sky-100/75">Response panel</p>
+                  <h2 className="mt-3 text-4xl font-black tracking-tight text-white sm:text-5xl">
+                    Kết quả trả về từ backend
+                  </h2>
+                </div>
+                <div className={`rounded-full border px-4 py-2 text-sm font-black ${badgeClassName(state)}`}>
+                  {labelForState(state)}
+                </div>
+              </div>
+
+              <div className="mt-8 rounded-[28px] border border-emerald-300/15 bg-[#020617]/90 p-6 shadow-[inset_0_0_0_1px_rgba(148,163,184,0.12)]">
+                <p className="text-xs font-black uppercase tracking-[0.28em] text-slate-500">Console output</p>
+                <div className="mt-4 min-h-48 whitespace-pre-wrap break-words font-mono text-lg leading-9 text-emerald-300">
+                  {responseMessage || defaultConsoleMessage()}
+                </div>
+              </div>
+
+              <div className="mt-6 rounded-[24px] border border-amber-300/30 bg-amber-300/10 p-5 text-base leading-8 text-amber-50">
+                <p className="font-black uppercase tracking-[0.14em] text-amber-100">Lưu ý tích hợp backend</p>
+                <p className="mt-2">
+                  UI đang gửi <span className="font-black">FormData</span> với key <span className="font-black">file</span> và <span className="font-black">code</span> tới endpoint <span className="font-black">{API_BASE_URL}/api/giftcode/redeem</span>.
+                </p>
+              </div>
+
+              <div className="mt-6 grid gap-4 rounded-[24px] border border-white/10 bg-slate-950/25 p-5">
+                <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-4">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-400/15 text-lg">⚔️</span>
+                  <div>
+                    <p className="font-bold text-white">Flow đúng theo game tool</p>
+                    <p className="text-sm leading-6 text-slate-300">Upload file, nhập code, bấm chạy và chờ kết quả trả về ngay trên cùng màn hình.</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-4">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-sky-400/15 text-lg">🛡️</span>
+                  <div>
+                    <p className="font-bold text-white">Tập trung đúng 2 card anh cần</p>
+                    <p className="text-sm leading-6 text-slate-300">Em đã bỏ hết phần thừa, chỉ còn Redeem form và Response panel để nhìn gọn, mạnh và sạch.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function formatBytes(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function badgeClassName(state: SubmissionState) {
+  switch (state) {
+    case "success":
+      return "border-emerald-300/30 bg-emerald-300/15 text-emerald-100";
+    case "error":
+      return "border-rose-300/30 bg-rose-300/15 text-rose-100";
+    case "uploading":
+      return "border-amber-300/30 bg-amber-300/15 text-amber-100";
+    default:
+      return "border-sky-200/20 bg-sky-200/10 text-sky-100";
+  }
+}
+
+function labelForState(state: SubmissionState) {
+  switch (state) {
+    case "success":
+      return "Thành công";
+    case "error":
+      return "Có lỗi";
+    case "uploading":
+      return "Đang xử lý";
+    default:
+      return "Sẵn sàng";
+  }
+}
+
+function defaultConsoleMessage() {
+  return `$ POST /api/giftcode/redeem\n> upload file: accounts-demo.xlsx\n> code: SW2026HAPPY\n< Chờ backend phản hồi hoặc bắt đầu redeem...`;
+}

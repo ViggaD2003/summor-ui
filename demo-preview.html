@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Summor UI Demo Preview</title>
+  <style>
+    :root {
+      --bg-1: #09111f;
+      --bg-2: #101c31;
+      --bg-3: #172742;
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --line: rgba(255,255,255,.14);
+      --panel: rgba(255,255,255,.10);
+      --panel-strong: rgba(2,6,23,.88);
+      --gold-1: #fbbf24;
+      --gold-2: #f59e0b;
+      --gold-3: #d97706;
+      --shadow: 0 25px 80px rgba(2,8,23,.45);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, Arial, Helvetica, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top, rgba(33,58,123,.18), transparent 30%),
+        linear-gradient(180deg, var(--bg-1) 0%, var(--bg-2) 36%, var(--bg-3) 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    body::before,
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+    }
+    body::before {
+      background:
+        radial-gradient(circle at 20% 20%, rgba(116,214,255,.16), transparent 18%),
+        radial-gradient(circle at 80% 15%, rgba(255,207,112,.18), transparent 16%),
+        radial-gradient(circle at 50% 100%, rgba(115,77,255,.22), transparent 28%);
+    }
+    body::after {
+      opacity: .28;
+      background-image:
+        linear-gradient(rgba(255,255,255,.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.06) 1px, transparent 1px);
+      background-size: 44px 44px;
+    }
+    .wrap { max-width: 1280px; margin: 0 auto; padding: 36px 20px 56px; position: relative; }
+    .notice {
+      margin-bottom: 18px;
+      border-radius: 18px;
+      background: rgba(251,191,36,.14);
+      color: #fde68a;
+      border: 1px solid rgba(251,191,36,.24);
+      padding: 14px 16px;
+      font-weight: 800;
+    }
+    .grid {
+      display: grid;
+      gap: 24px;
+      grid-template-columns: 1fr .92fr;
+      align-items: stretch;
+    }
+    .panel {
+      position: relative;
+      overflow: hidden;
+      border-radius: 32px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      padding: 30px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+      min-height: 760px;
+    }
+    .panel::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.06));
+      pointer-events: none;
+    }
+    .panel.left::after {
+      content: "";
+      position: absolute;
+      inset: auto auto -40px -40px;
+      width: 220px;
+      height: 220px;
+      border-radius: 50%;
+      background: rgba(56,189,248,.20);
+      filter: blur(46px);
+    }
+    .panel.right::after {
+      content: "";
+      position: absolute;
+      inset: 30px -20px auto auto;
+      width: 180px;
+      height: 180px;
+      border-radius: 50%;
+      background: rgba(250,204,21,.16);
+      filter: blur(40px);
+    }
+    .content { position: relative; z-index: 1; }
+    .tag {
+      display: inline-flex;
+      padding: 10px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(251,191,36,.30);
+      background: rgba(251,191,36,.12);
+      color: #fef3c7;
+      text-transform: uppercase;
+      letter-spacing: .22em;
+      font-size: 12px;
+      font-weight: 900;
+    }
+    .label {
+      margin: 0;
+      color: #cfe9ff;
+      font-size: 14px;
+      font-weight: 900;
+      letter-spacing: .28em;
+      text-transform: uppercase;
+      opacity: .8;
+    }
+    h1, h2 {
+      margin: 16px 0 12px;
+      font-size: 64px;
+      line-height: 1.02;
+      letter-spacing: -.05em;
+    }
+    .desc {
+      color: var(--muted);
+      font-size: 18px;
+      line-height: 1.8;
+      max-width: 720px;
+    }
+    .field { margin-top: 28px; }
+    .field label {
+      display: block;
+      margin-bottom: 10px;
+      font-size: 17px;
+      font-weight: 800;
+      color: #e0f2fe;
+    }
+    .input {
+      width: 100%;
+      border-radius: 24px;
+      border: 1px solid rgba(255,255,255,.15);
+      background: rgba(2,6,23,.35);
+      color: white;
+      padding: 18px 20px;
+      font-size: 22px;
+      font-weight: 700;
+      outline: none;
+    }
+    .topline {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .pick {
+      color: #fde68a;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      font-size: 14px;
+    }
+    .dropzone {
+      min-height: 290px;
+      border-radius: 30px;
+      border: 2px dashed rgba(224,242,254,.22);
+      background: rgba(2,6,23,.24);
+      display: grid;
+      place-items: center;
+      text-align: center;
+      padding: 28px;
+    }
+    .star {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      margin: 0 auto 18px;
+      background: rgba(251,191,36,.14);
+      border: 1px solid rgba(251,191,36,.24);
+      font-size: 30px;
+      color: #fde68a;
+    }
+    .dropzone strong {
+      display: block;
+      font-size: 44px;
+      line-height: 1.1;
+      letter-spacing: -.04em;
+    }
+    .dropzone p {
+      color: var(--muted);
+      font-size: 19px;
+      line-height: 1.8;
+      max-width: 650px;
+      margin: 12px auto 0;
+    }
+    .chip {
+      margin-top: 22px;
+      display: inline-block;
+      padding: 14px 22px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.92);
+      color: #0f172a;
+      font-size: 18px;
+      font-weight: 900;
+      box-shadow: 0 12px 28px rgba(255,255,255,.10);
+    }
+    .actions {
+      display: flex;
+      gap: 16px;
+      margin-top: 20px;
+    }
+    .btn {
+      flex: 1;
+      border: none;
+      border-radius: 24px;
+      padding: 18px 20px;
+      font-size: 22px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .btn-primary {
+      color: #0f172a;
+      background: linear-gradient(135deg, var(--gold-1) 0%, var(--gold-2) 55%, var(--gold-3) 100%);
+      box-shadow: 0 18px 30px rgba(245,158,11,.28);
+    }
+    .btn-secondary {
+      color: white;
+      background: rgba(255,255,255,.10);
+      border: 1px solid rgba(255,255,255,.14);
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: flex-start;
+    }
+    .status {
+      display: inline-flex;
+      padding: 12px 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(52,211,153,.30);
+      background: rgba(52,211,153,.15);
+      color: #d1fae5;
+      font-size: 14px;
+      font-weight: 900;
+    }
+    .terminal {
+      margin-top: 28px;
+      border-radius: 28px;
+      background: var(--panel-strong);
+      padding: 22px;
+      min-height: 220px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 19px;
+      line-height: 1.9;
+      color: #86efac;
+      box-shadow: inset 0 0 0 1px rgba(148,163,184,.12);
+      white-space: pre-wrap;
+    }
+    .warn {
+      margin-top: 20px;
+      border-radius: 24px;
+      padding: 18px;
+      background: rgba(251,191,36,.12);
+      border: 1px solid rgba(251,191,36,.26);
+      color: #fef3c7;
+      font-size: 18px;
+      line-height: 1.8;
+    }
+    .info-block {
+      margin-top: 20px;
+      display: grid;
+      gap: 14px;
+    }
+    .info-row {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      padding: 16px;
+      border-radius: 22px;
+      border: 1px solid rgba(255,255,255,.10);
+      background: rgba(2,6,23,.24);
+    }
+    .icon {
+      width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center;
+      background: rgba(56,189,248,.16); font-size: 20px; flex: 0 0 auto;
+    }
+    .info-row b { display: block; font-size: 18px; }
+    .info-row span { color: var(--muted); line-height: 1.7; }
+    @media (max-width: 1080px) {
+      .grid { grid-template-columns: 1fr; }
+      h1, h2 { font-size: 46px; }
+      .dropzone strong { font-size: 34px; }
+      .panel { min-height: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="notice">Bản preview mới: chỉ giữ đúng 2 card anh chốt và đổi visual sang mood Summoners War fantasy battle.</div>
+
+    <section class="grid">
+      <article class="panel left">
+        <div class="content">
+          <div class="tag">Summoners War</div>
+          <p class="label">Redeem form</p>
+          <h1>Nhập dữ liệu và bấm chạy</h1>
+          <p class="desc">Giao diện được làm theo mood game fantasy battle: tông đêm xanh, ánh sáng ma pháp, thao tác gọn và tập trung đúng vào flow redeem code hàng loạt.</p>
+
+          <div class="field">
+            <label>Gift code</label>
+            <input class="input" readonly value="SW2026HAPPY" />
+          </div>
+
+          <div class="field">
+            <div class="topline">
+              <label style="margin:0">File Excel tài khoản</label>
+              <span class="pick">Chọn file thủ công</span>
+            </div>
+            <div class="dropzone">
+              <div>
+                <div class="star">✦</div>
+                <strong>Kéo thả file Excel vào đây</strong>
+                <p>Hỗ trợ file .xlsx / .xls. Backend đọc sheet đầu tiên và lấy Hive ID ở cột đầu tiên để redeem tự động.</p>
+                <div class="chip">accounts-demo.xlsx • 24.8 KB</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button class="btn btn-primary">Redeem ngay</button>
+            <button class="btn btn-secondary">Reset form</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="panel right">
+        <div class="content">
+          <div class="topbar">
+            <div>
+              <p class="label">Response panel</p>
+              <h2>Kết quả trả về từ backend</h2>
+            </div>
+            <div class="status">Thành công</div>
+          </div>
+
+          <div class="terminal">$ POST /api/giftcode/redeem
+&gt; upload file: accounts-demo.xlsx
+&gt; code: SW2026HAPPY
+&lt; Automation started for 25 accounts</div>
+
+          <div class="warn">
+            <strong>Lưu ý tích hợp backend</strong><br/>
+            UI đang gửi <strong>FormData</strong> với key <strong>file</strong> và <strong>code</strong> tới endpoint <strong>http://localhost:8080/api/giftcode/redeem</strong>.
+          </div>
+
+          <div class="info-block">
+            <div class="info-row">
+              <div class="icon">⚔️</div>
+              <div>
+                <b>Flow đúng theo game tool</b>
+                <span>Upload file, nhập code, bấm chạy và chờ kết quả trả về ngay trên cùng màn hình.</span>
+              </div>
+            </div>
+            <div class="info-row">
+              <div class="icon">🛡️</div>
+              <div>
+                <b>Tập trung đúng 2 card anh cần</b>
+                <span>Em đã bỏ hết phần thừa, chỉ còn Redeem form và Response panel để nhìn gọn, mạnh và sạch.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+  </div>
+</body>
+</html>

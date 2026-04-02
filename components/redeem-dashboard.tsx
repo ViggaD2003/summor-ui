@@ -1,10 +1,22 @@
 "use client";
 
 import { ChangeEvent, DragEvent, useMemo, useRef, useState } from "react";
+import {
+  buildRequestPreview,
+  DEFAULT_API_BASE_URL,
+  formatBytes,
+  redeemGiftcode,
+  RedeemGiftcodeError,
+  validateRedeemInput,
+} from "@/lib/giftcode-api";
 
 type SubmissionState = "idle" | "uploading" | "success" | "error";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL?.trim() || "http://localhost:8080";
+type EventLog = {
+  id: number;
+  tone: "info" | "success" | "error";
+  message: string;
+};
 
 export function RedeemDashboard() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -13,17 +25,27 @@ export function RedeemDashboard() {
   const [isDragging, setIsDragging] = useState(false);
   const [state, setState] = useState<SubmissionState>("idle");
   const [responseMessage, setResponseMessage] = useState("");
+  const [helperMessage, setHelperMessage] = useState("Sẵn sàng gửi request redeem tới backend của anh.");
+  const [eventLogs, setEventLogs] = useState<EventLog[]>([
+    { id: 1, tone: "info", message: "Sẵn sàng nhận file Excel và gift code." },
+  ]);
 
   const canSubmit = useMemo(
     () => giftCode.trim().length > 0 && !!selectedFile && state !== "uploading",
     [giftCode, selectedFile, state],
   );
 
+  const pushLog = (tone: EventLog["tone"], message: string) => {
+    setEventLogs((current) => [{ id: Date.now() + Math.random(), tone, message }, ...current].slice(0, 4));
+  };
+
   const updateFile = (file?: File | null) => {
     if (!file) return;
     setSelectedFile(file);
     setResponseMessage("");
     setState("idle");
+    setHelperMessage(`Đã chọn file ${file.name}. Sẵn sàng gửi lên ${DEFAULT_API_BASE_URL}.`);
+    pushLog("info", `Đã chọn file: ${file.name} (${formatBytes(file.size)})`);
   };
 
   const onFileChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -36,44 +58,51 @@ export function RedeemDashboard() {
     updateFile(event.dataTransfer.files?.[0] ?? null);
   };
 
+  const resetForm = () => {
+    setGiftCode("");
+    setSelectedFile(null);
+    setState("idle");
+    setResponseMessage("");
+    setHelperMessage("Form đã được reset. Anh có thể chọn file và nhập code mới.");
+    pushLog("info", "Đã reset form về trạng thái ban đầu.");
+  };
+
   const handleSubmit = async () => {
-    if (!selectedFile) {
+    try {
+      validateRedeemInput(selectedFile, giftCode);
+    } catch (error) {
+      const message = error instanceof RedeemGiftcodeError ? error.message : "Dữ liệu đầu vào chưa hợp lệ.";
       setState("error");
-      setResponseMessage("Anh cần chọn file Excel trước nha.");
+      setResponseMessage(`${buildRequestPreview(selectedFile, giftCode)}\n< ${message}`);
+      setHelperMessage(message);
+      pushLog("error", message);
       return;
     }
 
-    if (!giftCode.trim()) {
-      setState("error");
-      setResponseMessage("Anh nhập gift code giúp em trước nhé.");
-      return;
-    }
-
-    const formData = new FormData();
-    formData.append("file", selectedFile);
-    formData.append("code", giftCode.trim());
+    if (!selectedFile) return;
 
     setState("uploading");
-    setResponseMessage("");
+    setHelperMessage("Đang upload file và gửi request redeem. Em đã khóa nút để tránh double submit.");
+    setResponseMessage(`${buildRequestPreview(selectedFile, giftCode)}\n< Đang chờ backend phản hồi...`);
+    pushLog("info", `Đang gửi request tới ${DEFAULT_API_BASE_URL}/api/giftcode/redeem`);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/giftcode/redeem`, {
-        method: "POST",
-        body: formData,
+      const result = await redeemGiftcode({
+        file: selectedFile,
+        code: giftCode,
       });
 
-      const text = await response.text();
-
-      if (!response.ok) {
-        throw new Error(text || "Request thất bại.");
-      }
-
       setState("success");
-      setResponseMessage(text || "Redeem đã được khởi động thành công.");
+      setHelperMessage("Backend đã nhận request thành công. Flow frontend và BE hiện đã nối đúng nhau rồi nha.");
+      setResponseMessage(`${buildRequestPreview(selectedFile, giftCode)}\n< HTTP ${result.status}\n< ${result.message}`);
+      pushLog("success", `Backend trả thành công: ${result.message}`);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Không gọi được API backend.";
+      const message = error instanceof RedeemGiftcodeError ? error.message : "Có lỗi không xác định khi gửi request.";
+      const statusLabel = error instanceof RedeemGiftcodeError && error.status ? `HTTP ${error.status}` : "REQUEST FAILED";
       setState("error");
-      setResponseMessage(message);
+      setHelperMessage(message);
+      setResponseMessage(`${buildRequestPreview(selectedFile, giftCode)}\n< ${statusLabel}\n< ${message}`);
+      pushLog("error", message);
     }
   };
 
@@ -103,8 +132,13 @@ export function RedeemDashboard() {
               </div>
 
               <p className="max-w-2xl text-base leading-8 text-slate-200 sm:text-lg">
-                Giao diện được làm theo mood game fantasy battle: tông đêm xanh, ánh sáng ma pháp, thao tác gọn và tập trung đúng vào flow redeem code hàng loạt.
+                Frontend giờ đã có validate input, gọi API qua service riêng, timeout request và phân loại lỗi để người dùng biết chính xác đang vướng ở đâu.
               </p>
+
+              <div className="mt-4 rounded-[22px] border border-sky-200/15 bg-slate-950/25 px-4 py-4 text-sm leading-7 text-sky-50">
+                <span className="font-black uppercase tracking-[0.12em] text-sky-100">Integration status</span>
+                <p className="mt-1 text-slate-200">{helperMessage}</p>
+              </div>
 
               <div className="mt-8 grid gap-5">
                 <label className="block space-y-3">
@@ -159,7 +193,7 @@ export function RedeemDashboard() {
                       Kéo thả file Excel vào đây
                     </span>
                     <span className="mt-3 max-w-xl text-base leading-7 text-slate-300">
-                      Hỗ trợ file .xlsx / .xls. Backend đọc sheet đầu tiên và lấy Hive ID ở cột đầu tiên để redeem tự động.
+                      Hỗ trợ file .xlsx / .xls, tối đa 5MB. Backend đọc sheet đầu tiên và lấy Hive ID ở cột đầu tiên để redeem tự động.
                     </span>
                     <span className="mt-6 rounded-full border border-white/10 bg-white/90 px-5 py-3 text-base font-black text-slate-800 shadow-[0_10px_30px_rgba(255,255,255,0.08)]">
                       {selectedFile ? `${selectedFile.name} • ${formatBytes(selectedFile.size)}` : "Chưa có file nào được chọn"}
@@ -178,12 +212,7 @@ export function RedeemDashboard() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setGiftCode("");
-                      setSelectedFile(null);
-                      setState("idle");
-                      setResponseMessage("");
-                    }}
+                    onClick={resetForm}
                     className="inline-flex flex-1 items-center justify-center rounded-[24px] border border-white/15 bg-white/10 px-6 py-4 text-lg font-black text-white transition hover:bg-white/15"
                   >
                     Reset form
@@ -212,33 +241,25 @@ export function RedeemDashboard() {
 
               <div className="mt-8 rounded-[28px] border border-emerald-300/15 bg-[#020617]/90 p-6 shadow-[inset_0_0_0_1px_rgba(148,163,184,0.12)]">
                 <p className="text-xs font-black uppercase tracking-[0.28em] text-slate-500">Console output</p>
-                <div className="mt-4 min-h-48 whitespace-pre-wrap break-words font-mono text-lg leading-9 text-emerald-300">
-                  {responseMessage || defaultConsoleMessage()}
+                <div className="mt-4 min-h-56 whitespace-pre-wrap break-words font-mono text-base leading-8 text-emerald-300 sm:text-lg">
+                  {responseMessage || `${buildRequestPreview(selectedFile, giftCode)}\n< Chờ backend phản hồi hoặc bắt đầu redeem...`}
                 </div>
               </div>
 
               <div className="mt-6 rounded-[24px] border border-amber-300/30 bg-amber-300/10 p-5 text-base leading-8 text-amber-50">
                 <p className="font-black uppercase tracking-[0.14em] text-amber-100">Lưu ý tích hợp backend</p>
                 <p className="mt-2">
-                  UI đang gửi <span className="font-black">FormData</span> với key <span className="font-black">file</span> và <span className="font-black">code</span> tới endpoint <span className="font-black">{API_BASE_URL}/api/giftcode/redeem</span>.
+                  Endpoint hiện tại đã khớp với frontend: <span className="font-black">{DEFAULT_API_BASE_URL}/api/giftcode/redeem</span>, method <span className="font-black">POST</span>, body <span className="font-black">multipart/form-data</span> gồm <span className="font-black">file</span> và <span className="font-black">code</span>.
                 </p>
               </div>
 
-              <div className="mt-6 grid gap-4 rounded-[24px] border border-white/10 bg-slate-950/25 p-5">
-                <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-4">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-400/15 text-lg">⚔️</span>
-                  <div>
-                    <p className="font-bold text-white">Flow đúng theo game tool</p>
-                    <p className="text-sm leading-6 text-slate-300">Upload file, nhập code, bấm chạy và chờ kết quả trả về ngay trên cùng màn hình.</p>
+              <div className="mt-6 grid gap-3 rounded-[24px] border border-white/10 bg-slate-950/25 p-5">
+                {eventLogs.map((event) => (
+                  <div key={event.id} className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-4">
+                    <span className={`mt-1 h-3 w-3 rounded-full ${eventToneClassName(event.tone)}`} />
+                    <p className="text-sm leading-7 text-slate-200">{event.message}</p>
                   </div>
-                </div>
-                <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-4">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-sky-400/15 text-lg">🛡️</span>
-                  <div>
-                    <p className="font-bold text-white">Tập trung đúng 2 card anh cần</p>
-                    <p className="text-sm leading-6 text-slate-300">Em đã bỏ hết phần thừa, chỉ còn Redeem form và Response panel để nhìn gọn, mạnh và sạch.</p>
-                  </div>
-                </div>
+                ))}
               </div>
             </div>
           </article>
@@ -246,12 +267,6 @@ export function RedeemDashboard() {
       </div>
     </main>
   );
-}
-
-function formatBytes(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 function badgeClassName(state: SubmissionState) {
@@ -280,6 +295,13 @@ function labelForState(state: SubmissionState) {
   }
 }
 
-function defaultConsoleMessage() {
-  return `$ POST /api/giftcode/redeem\n> upload file: accounts-demo.xlsx\n> code: SW2026HAPPY\n< Chờ backend phản hồi hoặc bắt đầu redeem...`;
+function eventToneClassName(tone: EventLog["tone"]) {
+  switch (tone) {
+    case "success":
+      return "bg-emerald-400";
+    case "error":
+      return "bg-rose-400";
+    default:
+      return "bg-sky-400";
+  }
 }

@@ -20,6 +20,7 @@ type EventLog = {
 
 export function RedeemDashboard() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const dragCounterRef = useRef(0);
   const [giftCode, setGiftCode] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -40,20 +41,58 @@ export function RedeemDashboard() {
   };
 
   const updateFile = (file?: File | null) => {
-    if (!file) return;
+    if (!file) {
+      setIsDragging(false);
+      dragCounterRef.current = 0;
+      setHelperMessage("Em chưa nhận được file từ thao tác import. Anh thử kéo lại hoặc bấm chọn file thủ công nhé.");
+      pushLog("error", "Em không nhận được file nào từ thao tác import. Anh thử kéo lại hoặc bấm chọn file thủ công nhé.");
+      return;
+    }
+
     setSelectedFile(file);
     setResponseMessage("");
     setState("idle");
-    setHelperMessage(`Đã chọn file ${file.name}. Sẵn sàng gửi lên ${DEFAULT_API_BASE_URL}.`);
-    pushLog("info", `Đã chọn file: ${file.name} (${formatBytes(file.size)})`);
+    setIsDragging(false);
+    dragCounterRef.current = 0;
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+    setHelperMessage(`Đã nhận file ${file.name}. Sẵn sàng gửi lên ${DEFAULT_API_BASE_URL}.`);
+    pushLog("info", `Đã import file: ${file.name} (${formatBytes(file.size)})`);
   };
 
   const onFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     updateFile(event.target.files?.[0] ?? null);
   };
 
-  const onDrop = (event: DragEvent<HTMLButtonElement>) => {
+  const openFilePicker = () => {
+    if (state === "uploading") return;
+    fileInputRef.current?.click();
+  };
+
+  const onDragEnter = (event: DragEvent<HTMLLabelElement>) => {
     event.preventDefault();
+    dragCounterRef.current += 1;
+    setIsDragging(true);
+  };
+
+  const onDragOver = (event: DragEvent<HTMLLabelElement>) => {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+    setIsDragging(true);
+  };
+
+  const onDragLeave = (event: DragEvent<HTMLLabelElement>) => {
+    event.preventDefault();
+    dragCounterRef.current = Math.max(0, dragCounterRef.current - 1);
+    if (dragCounterRef.current === 0) {
+      setIsDragging(false);
+    }
+  };
+
+  const onDrop = (event: DragEvent<HTMLLabelElement>) => {
+    event.preventDefault();
+    dragCounterRef.current = 0;
     setIsDragging(false);
     updateFile(event.dataTransfer.files?.[0] ?? null);
   };
@@ -63,6 +102,11 @@ export function RedeemDashboard() {
     setSelectedFile(null);
     setState("idle");
     setResponseMessage("");
+    setIsDragging(false);
+    dragCounterRef.current = 0;
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
     setHelperMessage("Form đã được reset. Anh có thể chọn file và nhập code mới.");
     pushLog("info", "Đã reset form về trạng thái ban đầu.");
   };
@@ -156,7 +200,7 @@ export function RedeemDashboard() {
                     <span className="text-base font-bold text-sky-50">File Excel tài khoản</span>
                     <button
                       type="button"
-                      onClick={() => fileInputRef.current?.click()}
+                      onClick={openFilePicker}
                       className="text-sm font-black uppercase tracking-[0.12em] text-amber-200 transition hover:text-amber-100"
                     >
                       Chọn file thủ công
@@ -171,16 +215,19 @@ export function RedeemDashboard() {
                     onChange={onFileChange}
                   />
 
-                  <button
-                    type="button"
-                    onDragOver={(event) => {
-                      event.preventDefault();
-                      setIsDragging(true);
-                    }}
-                    onDragLeave={() => setIsDragging(false)}
+                  <label
+                    onDragEnter={onDragEnter}
+                    onDragOver={onDragOver}
+                    onDragLeave={onDragLeave}
                     onDrop={onDrop}
-                    onClick={() => fileInputRef.current?.click()}
-                    className={`group flex min-h-64 w-full flex-col items-center justify-center rounded-[30px] border-2 border-dashed px-6 py-8 text-center transition ${
+                    onClick={(event) => {
+                      if (isDragging) {
+                        event.preventDefault();
+                        return;
+                      }
+                      openFilePicker();
+                    }}
+                    className={`group flex min-h-64 w-full cursor-pointer flex-col items-center justify-center rounded-[30px] border-2 border-dashed px-6 py-8 text-center transition ${
                       isDragging
                         ? "border-amber-300/80 bg-amber-200/10"
                         : "border-sky-100/20 bg-slate-950/20 hover:border-amber-200/60 hover:bg-slate-950/30"
@@ -198,7 +245,12 @@ export function RedeemDashboard() {
                     <span className="mt-6 rounded-full border border-white/10 bg-white/90 px-5 py-3 text-base font-black text-slate-800 shadow-[0_10px_30px_rgba(255,255,255,0.08)]">
                       {selectedFile ? `${selectedFile.name} • ${formatBytes(selectedFile.size)}` : "Chưa có file nào được chọn"}
                     </span>
-                  </button>
+                    <span className="mt-3 text-sm font-semibold text-sky-100/85">
+                      {selectedFile
+                        ? "File đã được import vào form. Anh có thể bấm Redeem ngay hoặc chọn lại file khác."
+                        : "Anh có thể kéo file vào đây hoặc bấm bất kỳ đâu trong khung để chọn file."}
+                    </span>
+                  </label>
                 </div>
 
                 <div className="flex flex-col gap-4 pt-2 sm:flex-row">

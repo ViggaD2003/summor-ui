@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { ChangeEvent, DragEvent, useMemo, useRef, useState } from "react";
 import {
   buildRequestPreview,
@@ -163,6 +164,27 @@ export function RedeemDashboard() {
             <div className="absolute bottom-0 left-0 h-48 w-48 rounded-full bg-sky-400/20 blur-3xl" />
 
             <div className="relative">
+              <div className="mb-6 overflow-hidden rounded-[28px] border border-amber-200/20 bg-black/15 p-4 sm:p-5">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="relative mx-auto flex w-full max-w-[420px] items-center justify-center sm:mx-0">
+                    <Image
+                      src="/summoners-war-logo.svg"
+                      alt="Summoners War"
+                      width={420}
+                      height={147}
+                      priority
+                      className="h-auto w-full drop-shadow-[0_16px_30px_rgba(0,0,0,0.45)]"
+                    />
+                  </div>
+                  <div className="rounded-full border border-amber-300/30 bg-amber-300/15 px-4 py-2 text-center text-xs font-black uppercase tracking-[0.24em] text-amber-100">
+                    Summoners War
+                  </div>
+                </div>
+                <p className="mt-4 text-center text-sm leading-7 text-slate-300 sm:text-left">
+                  Em đã chừa sẵn banner logo cho FE. Nếu anh muốn dùng đúng ảnh anh gửi, chỉ cần thay file <span className="font-black text-white">public/summoners-war-logo.svg</span> bằng ảnh PNG/WebP thật là xong.
+                </p>
+              </div>
+
               <div className="mb-6 flex items-start justify-between gap-4">
                 <div>
                   <p className="text-sm font-black uppercase tracking-[0.3em] text-sky-100/75">Redeem form</p>
@@ -171,7 +193,7 @@ export function RedeemDashboard() {
                   </h1>
                 </div>
                 <div className="rounded-full border border-amber-300/30 bg-amber-300/15 px-4 py-2 text-xs font-black uppercase tracking-[0.24em] text-amber-100">
-                  Summoners War
+                  LEGO Style
                 </div>
               </div>
 

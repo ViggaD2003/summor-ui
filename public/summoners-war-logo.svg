@@ -1,0 +1,35 @@
+<svg width="1200" height="420" viewBox="0 0 1200 420" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFF6D6"/>
+      <stop offset="28%" stop-color="#E8C77A"/>
+      <stop offset="58%" stop-color="#B88433"/>
+      <stop offset="82%" stop-color="#F7E4A8"/>
+      <stop offset="100%" stop-color="#8E5D19"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6A4A18"/>
+      <stop offset="40%" stop-color="#D8B36A"/>
+      <stop offset="100%" stop-color="#5A3912"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <g filter="url(#shadow)">
+    <circle cx="600" cy="210" r="150" fill="rgba(255,215,120,0.08)" stroke="url(#ring)" stroke-width="14"/>
+    <circle cx="600" cy="210" r="110" fill="none" stroke="#C9A25C" stroke-width="4" stroke-dasharray="12 10" opacity="0.65"/>
+    <circle cx="600" cy="210" r="28" fill="#E7C26E" stroke="#6B4417" stroke-width="6"/>
+    <path d="M600 164L623 210L600 256L577 210L600 164Z" fill="#FFE39A" stroke="#6B4417" stroke-width="5"/>
+  </g>
+
+  <g filter="url(#shadow)">
+    <text x="600" y="170" text-anchor="middle" font-size="98" font-weight="900" font-family="Georgia, 'Times New Roman', serif" fill="url(#gold)" stroke="#3C2611" stroke-width="12" paint-order="stroke fill">
+      SUMMONERS
+    </text>
+    <text x="600" y="275" text-anchor="middle" font-size="110" font-weight="900" font-family="Georgia, 'Times New Roman', serif" fill="url(#gold)" stroke="#3C2611" stroke-width="13" paint-order="stroke fill">
+      WAR
+    </text>
+  </g>
+</svg>

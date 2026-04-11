@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
+const BRAND_NAME = "Summoners War";
+
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
@@ -13,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Summor UI | Giftcode Redeem Dashboard",
+  title: `${BRAND_NAME} | Giftcode Redeem Dashboard`,
   description: "Giao diện Next.js để upload Excel và gọi API redeem gift code hàng loạt cho Summoners War.",
 };
 

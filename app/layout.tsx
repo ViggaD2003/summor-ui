@@ -17,6 +17,11 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: `${BRAND_NAME} | Giftcode Redeem Dashboard`,
   description: "Giao diện Next.js để upload Excel và gọi API redeem gift code hàng loạt cho Summoners War.",
+  icons: {
+    icon: "/icon.svg",
+    shortcut: "/icon.svg",
+    apple: "/icon.svg",
+  },
 };
 
 export default function RootLayout({

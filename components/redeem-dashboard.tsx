@@ -1,17 +1,22 @@
 "use client";
 
 import Image from "next/image";
-import { ChangeEvent, DragEvent, useMemo, useRef, useState } from "react";
+import { ChangeEvent, DragEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
+  buildJobConsole,
   buildRequestPreview,
   DEFAULT_API_BASE_URL,
   formatBytes,
-  redeemGiftcode,
+  getRedeemJob,
   RedeemGiftcodeError,
+  RedeemJobDetail,
+  startRedeemJob,
+  summarizeJob,
   validateRedeemInput,
+  waitForRedeemJob,
 } from "@/lib/giftcode-api";
 
-type SubmissionState = "idle" | "uploading" | "success" | "error";
+type SubmissionState = "idle" | "starting" | "running" | "success" | "error";
 
 type EventLog = {
   id: number;
@@ -22,23 +27,33 @@ type EventLog = {
 export function RedeemDashboard() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const dragCounterRef = useRef(0);
+  const pollAbortRef = useRef<AbortController | null>(null);
   const [giftCode, setGiftCode] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [state, setState] = useState<SubmissionState>("idle");
   const [responseMessage, setResponseMessage] = useState("");
-  const [helperMessage, setHelperMessage] = useState("Sẵn sàng gửi request redeem tới backend của anh.");
+  const [helperMessage, setHelperMessage] = useState("Sẵn sàng tạo redeem job để backend xử lý nền cho anh.");
+  const [currentJob, setCurrentJob] = useState<RedeemJobDetail | null>(null);
   const [eventLogs, setEventLogs] = useState<EventLog[]>([
-    { id: 1, tone: "info", message: "Sẵn sàng nhận file Excel và gift code." },
+    { id: 1, tone: "info", message: "Sẵn sàng nhận file Excel và tạo redeem job." },
   ]);
 
   const canSubmit = useMemo(
-    () => giftCode.trim().length > 0 && !!selectedFile && state !== "uploading",
+    () => giftCode.trim().length > 0 && !!selectedFile && state !== "starting" && state !== "running",
     [giftCode, selectedFile, state],
   );
 
+  const summary = useMemo(() => (currentJob ? summarizeJob(currentJob) : null), [currentJob]);
+
+  useEffect(() => {
+    return () => {
+      pollAbortRef.current?.abort();
+    };
+  }, []);
+
   const pushLog = (tone: EventLog["tone"], message: string) => {
-    setEventLogs((current) => [{ id: Date.now() + Math.random(), tone, message }, ...current].slice(0, 4));
+    setEventLogs((current) => [{ id: Date.now() + Math.random(), tone, message }, ...current].slice(0, 6));
   };
 
   const updateFile = (file?: File | null) => {
@@ -52,13 +67,14 @@ export function RedeemDashboard() {
 
     setSelectedFile(file);
     setResponseMessage("");
+    setCurrentJob(null);
     setState("idle");
     setIsDragging(false);
     dragCounterRef.current = 0;
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
-    setHelperMessage(`Đã nhận file ${file.name}. Sẵn sàng gửi lên ${DEFAULT_API_BASE_URL}.`);
+    setHelperMessage(`Đã nhận file ${file.name}. Sẵn sàng tạo job trên ${DEFAULT_API_BASE_URL}.`);
     pushLog("info", `Đã import file: ${file.name} (${formatBytes(file.size)})`);
   };
 
@@ -67,7 +83,7 @@ export function RedeemDashboard() {
   };
 
   const openFilePicker = () => {
-    if (state === "uploading") return;
+    if (state === "starting" || state === "running") return;
     fileInputRef.current?.click();
   };
 
@@ -99,8 +115,11 @@ export function RedeemDashboard() {
   };
 
   const resetForm = () => {
+    pollAbortRef.current?.abort();
+    pollAbortRef.current = null;
     setGiftCode("");
     setSelectedFile(null);
+    setCurrentJob(null);
     setState("idle");
     setResponseMessage("");
     setIsDragging(false);
@@ -126,21 +145,64 @@ export function RedeemDashboard() {
 
     if (!selectedFile) return;
 
-    setState("uploading");
-    setHelperMessage("Đang upload file và gửi request redeem. Em đã khóa nút để tránh double submit.");
-    setResponseMessage(`${buildRequestPreview(selectedFile, giftCode)}\n< Đang chờ backend phản hồi...`);
-    pushLog("info", `Đang gửi request tới ${DEFAULT_API_BASE_URL}/api/giftcode/redeem`);
+    pollAbortRef.current?.abort();
+    const controller = new AbortController();
+    pollAbortRef.current = controller;
+
+    setState("starting");
+    setCurrentJob(null);
+    setHelperMessage("Đang upload file để backend tạo job. Request này sẽ trả về nhanh, còn Selenium sẽ chạy nền.");
+    setResponseMessage(`${buildRequestPreview(selectedFile, giftCode)}\n< Đang tạo redeem job...`);
+    pushLog("info", `Đang tạo redeem job tại ${DEFAULT_API_BASE_URL}/api/giftcode/redeem`);
 
     try {
-      const result = await redeemGiftcode({
+      const startedJob = await startRedeemJob({
         file: selectedFile,
         code: giftCode,
+        signal: controller.signal,
       });
 
-      setState("success");
-      setHelperMessage("Backend đã nhận request thành công. Flow frontend và BE hiện đã nối đúng nhau rồi nha.");
-      setResponseMessage(`${buildRequestPreview(selectedFile, giftCode)}\n< HTTP ${result.status}\n< ${result.message}`);
-      pushLog("success", `Backend trả thành công: ${result.message}`);
+      setState("running");
+      setHelperMessage(`Job ${startedJob.jobId} đã được tạo. Frontend sẽ polling trạng thái cho đến khi xong.`);
+      setResponseMessage(
+        `${buildRequestPreview(selectedFile, giftCode)}\n< jobId: ${startedJob.jobId}\n< status: ${startedJob.status}\n< total: ${startedJob.total}`,
+      );
+      pushLog("info", `Đã tạo job ${startedJob.jobId} cho ${startedJob.total} account(s).`);
+
+      const firstSnapshot = await getRedeemJob(startedJob.jobId, controller.signal);
+      setCurrentJob(firstSnapshot);
+      setResponseMessage(buildJobConsole(firstSnapshot));
+
+      const finalJob = await waitForRedeemJob(startedJob.jobId, {
+        signal: controller.signal,
+        onProgress: (job) => {
+          setCurrentJob(job);
+          setResponseMessage(buildJobConsole(job));
+          const counts = summarizeJob(job);
+          setHelperMessage(
+            `Job ${job.jobId} đang ${job.status.toLowerCase()} — xong ${job.done}/${job.total}, success ${counts.successCount}, fail ${counts.failedCount}.`,
+          );
+        },
+      });
+
+      setCurrentJob(finalJob);
+      setResponseMessage(buildJobConsole(finalJob));
+
+      const counts = summarizeJob(finalJob);
+      if (finalJob.status === "COMPLETED") {
+        setState("success");
+        setHelperMessage(
+          `Job hoàn tất. Thành công ${counts.successCount}/${finalJob.total}, thất bại ${counts.failedCount}/${finalJob.total}.`,
+        );
+        pushLog(
+          "success",
+          `Job ${finalJob.jobId} hoàn tất. Success ${counts.successCount}, failed ${counts.failedCount}.`,
+        );
+      } else {
+        setState("error");
+        setHelperMessage(finalJob.error || "Job kết thúc với trạng thái FAILED.");
+        pushLog("error", `Job ${finalJob.jobId} thất bại: ${finalJob.error || "Unknown error"}`);
+      }
     } catch (error) {
       const message = error instanceof RedeemGiftcodeError ? error.message : "Có lỗi không xác định khi gửi request.";
       const statusLabel = error instanceof RedeemGiftcodeError && error.status ? `HTTP ${error.status}` : "REQUEST FAILED";
@@ -181,7 +243,7 @@ export function RedeemDashboard() {
                   </div>
                 </div>
                 <p className="mt-4 text-center text-sm leading-7 text-slate-300 sm:text-left">
-                  Em đã chừa sẵn banner logo cho FE. Nếu anh muốn dùng đúng ảnh anh gửi, chỉ cần thay file <span className="font-black text-white">public/summoners-war-logo.svg</span> bằng ảnh PNG/WebP thật là xong.
+                  Em đã chuyển flow sang job async: request tạo job trả nhanh, còn Selenium chạy nền nên frontend không còn phải chờ cả vòng lặp account nữa.
                 </p>
               </div>
 
@@ -193,18 +255,27 @@ export function RedeemDashboard() {
                   </h1>
                 </div>
                 <div className="rounded-full border border-amber-300/30 bg-amber-300/15 px-4 py-2 text-xs font-black uppercase tracking-[0.24em] text-amber-100">
-                  LEGO Style
+                  Async Job Flow
                 </div>
               </div>
 
               <p className="max-w-2xl text-base leading-8 text-slate-200 sm:text-lg">
-                Frontend giờ đã có validate input, gọi API qua service riêng, timeout request và phân loại lỗi để người dùng biết chính xác đang vướng ở đâu.
+                Frontend giờ sẽ tạo job trước, sau đó polling tiến trình. Backend không còn bị buộc phải giữ HTTP request mở cho đến khi Selenium xử lý xong toàn bộ account nữa.
               </p>
 
               <div className="mt-4 rounded-[22px] border border-sky-200/15 bg-slate-950/25 px-4 py-4 text-sm leading-7 text-sky-50">
                 <span className="font-black uppercase tracking-[0.12em] text-sky-100">Integration status</span>
                 <p className="mt-1 text-slate-200">{helperMessage}</p>
               </div>
+
+              {currentJob && summary ? (
+                <div className="mt-4 grid gap-3 rounded-[22px] border border-emerald-300/15 bg-slate-950/25 p-4 text-sm leading-7 text-slate-100 sm:grid-cols-4">
+                  <MetricCard label="Job status" value={currentJob.status} />
+                  <MetricCard label="Progress" value={`${currentJob.done}/${currentJob.total}`} />
+                  <MetricCard label="Success" value={String(summary.successCount)} />
+                  <MetricCard label="Failed" value={String(summary.failedCount)} />
+                </div>
+              ) : null}
 
               <div className="mt-8 grid gap-5">
                 <label className="block space-y-3">
@@ -282,7 +353,11 @@ export function RedeemDashboard() {
                     disabled={!canSubmit}
                     className="inline-flex flex-1 items-center justify-center rounded-[24px] bg-[linear-gradient(135deg,#fbbf24_0%,#f59e0b_55%,#d97706_100%)] px-6 py-4 text-lg font-black text-slate-950 shadow-[0_18px_30px_rgba(245,158,11,0.28)] transition hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {state === "uploading" ? "Đang gửi request..." : "Redeem ngay"}
+                    {state === "starting"
+                      ? "Đang tạo job..."
+                      : state === "running"
+                        ? "Đang redeem nền..."
+                        : "Redeem ngay"}
                   </button>
                   <button
                     type="button"
@@ -316,14 +391,14 @@ export function RedeemDashboard() {
               <div className="mt-8 rounded-[28px] border border-emerald-300/15 bg-[#020617]/90 p-6 shadow-[inset_0_0_0_1px_rgba(148,163,184,0.12)]">
                 <p className="text-xs font-black uppercase tracking-[0.28em] text-slate-500">Console output</p>
                 <div className="mt-4 min-h-56 whitespace-pre-wrap break-words font-mono text-base leading-8 text-emerald-300 sm:text-lg">
-                  {responseMessage || `${buildRequestPreview(selectedFile, giftCode)}\n< Chờ backend phản hồi hoặc bắt đầu redeem...`}
+                  {responseMessage || `${buildRequestPreview(selectedFile, giftCode)}\n< Chờ backend tạo job hoặc bắt đầu redeem...`}
                 </div>
               </div>
 
               <div className="mt-6 rounded-[24px] border border-amber-300/30 bg-amber-300/10 p-5 text-base leading-8 text-amber-50">
-                <p className="font-black uppercase tracking-[0.14em] text-amber-100">Lưu ý tích hợp backend</p>
+                <p className="font-black uppercase tracking-[0.14em] text-amber-100">Luồng API mới</p>
                 <p className="mt-2">
-                  Endpoint hiện tại đã khớp với frontend: <span className="font-black">{DEFAULT_API_BASE_URL}/api/giftcode/redeem</span>, method <span className="font-black">POST</span>, body <span className="font-black">multipart/form-data</span> gồm <span className="font-black">file</span> và <span className="font-black">code</span>.
+                  FE gọi <span className="font-black">POST {DEFAULT_API_BASE_URL}/api/giftcode/redeem</span> để tạo job, sau đó polling <span className="font-black">GET {DEFAULT_API_BASE_URL}/api/giftcode/redeem/{"{jobId}"}</span> để lấy tiến trình.
                 </p>
               </div>
 
@@ -343,13 +418,23 @@ export function RedeemDashboard() {
   );
 }
 
+function MetricCard({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
+      <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-400">{label}</p>
+      <p className="mt-2 text-xl font-black text-white">{value}</p>
+    </div>
+  );
+}
+
 function badgeClassName(state: SubmissionState) {
   switch (state) {
     case "success":
       return "border-emerald-300/30 bg-emerald-300/15 text-emerald-100";
     case "error":
       return "border-rose-300/30 bg-rose-300/15 text-rose-100";
-    case "uploading":
+    case "starting":
+    case "running":
       return "border-amber-300/30 bg-amber-300/15 text-amber-100";
     default:
       return "border-sky-200/20 bg-sky-200/10 text-sky-100";
@@ -359,11 +444,13 @@ function badgeClassName(state: SubmissionState) {
 function labelForState(state: SubmissionState) {
   switch (state) {
     case "success":
-      return "Thành công";
+      return "Hoàn tất";
     case "error":
       return "Có lỗi";
-    case "uploading":
-      return "Đang xử lý";
+    case "starting":
+      return "Đang tạo job";
+    case "running":
+      return "Đang xử lý nền";
     default:
       return "Sẵn sàng";
   }

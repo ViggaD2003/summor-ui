@@ -277,7 +277,7 @@ function mergeAbortSignals(...signals: Array<AbortSignal | undefined>) {
 }
 
 function isAbortError(error: unknown) {
-  return error instanceof DOMException && error.name === "AbortError";
+  return (error instanceof DOMException && error.name === "AbortError") || error === "timeout";
 }
 
 function normalizeApiError(error: unknown, timeoutMs?: number) {
@@ -290,7 +290,7 @@ function normalizeApiError(error: unknown, timeoutMs?: number) {
       timeoutMs
         ? `Request khởi tạo job bị timeout sau ${Math.floor(timeoutMs / 1000)} giây.`
         : "Request đã bị hủy.",
-      { code: "TIMEOUT" },
+      { code: timeoutMs ? "TIMEOUT" : "NETWORK" },
     );
   }
 

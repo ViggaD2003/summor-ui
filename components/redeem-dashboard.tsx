@@ -185,6 +185,10 @@ export function RedeemDashboard() {
         },
       });
 
+      if (controller.signal.aborted) {
+        return;
+      }
+
       setCurrentJob(finalJob);
       setResponseMessage(buildJobConsole(finalJob));
 
@@ -204,6 +208,10 @@ export function RedeemDashboard() {
         pushLog("error", `Job ${finalJob.jobId} thất bại: ${finalJob.error || "Unknown error"}`);
       }
     } catch (error) {
+      if (controller.signal.aborted) {
+        return;
+      }
+
       const message = error instanceof RedeemGiftcodeError ? error.message : "Có lỗi không xác định khi gửi request.";
       const statusLabel = error instanceof RedeemGiftcodeError && error.status ? `HTTP ${error.status}` : "REQUEST FAILED";
       setState("error");

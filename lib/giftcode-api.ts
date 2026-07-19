@@ -1,4 +1,4 @@
-export const DEFAULT_API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL?.trim() || "http://localhost:8080" || "https://summor.onrender.com";
+export const DEFAULT_API_BASE_URL = "https://summor.onrender.com";
 export const REDEEM_ENDPOINT = "/api/giftcode/redeem";
 const START_JOB_TIMEOUT_MS = 30_000;
 const POLL_INTERVAL_MS = 2_000;
